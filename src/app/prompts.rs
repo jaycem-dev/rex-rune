@@ -935,9 +935,12 @@ impl Workspace {
                 true
             }
         });
-        self.prompts
-            .cooldowns
-            .insert(open_key.host, now + CANCEL_COOLDOWN);
+        let cooldown = if self.settings.prompt_cancel_cooldown {
+            CANCEL_COOLDOWN
+        } else {
+            Duration::ZERO
+        };
+        self.prompts.cooldowns.insert(open_key.host, now + cooldown);
         if found
             && let Some(host_index) = self.host_index(open_key.host)
             && self.hosts[host_index].model.connected

@@ -959,6 +959,18 @@ fn waiting_chip_fits_640x480_with_live_chips_commands_lists_it_and_settings_swit
         "Settings search must index Allow script prompts"
     );
 
+    // Interface -> Prompts has the searchable switch that turns the cool-down off.
+    rt.state.settings_nav.search = rune::TextEdit::new("prompt cool-down");
+    rt.state.settings_search_changed();
+    assert!(
+        rt.state
+            .settings_nav
+            .hits()
+            .iter()
+            .any(|h| h.label == "Prompt cool-down" && h.page == SettingsSection::Interface),
+        "Settings search must index Prompt cool-down"
+    );
+
     // Toggling off sends HostCommand::Prompts(false), persists, and clears host 0's waiting prompt.
     rt.update(|s, tx| s.toggle_host_prompts(0, Some(tx)));
     assert!(!rt.state.settings.hosts[0].prompts);

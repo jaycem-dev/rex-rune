@@ -272,6 +272,9 @@ pub struct Settings {
     pub terminal_theme_declared: bool,
     /// Prefer foreground program and directory over shell-set titles. Display only.
     pub generated_titles: bool,
+    /// Wait 10 s after a cancelled script prompt before another may auto-open.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub prompt_cancel_cooldown: bool,
     /// Tabs muted from their menu, until unmuted or closed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub muted_tabs: Vec<MutedTab>,
@@ -338,6 +341,7 @@ impl Default for Settings {
             terminal_theme_chosen: false,
             terminal_theme_declared: false,
             generated_titles: false,
+            prompt_cancel_cooldown: true,
             muted_tabs: Vec::new(),
             recent_paths: HashMap::new(),
             recorded_shortcuts: recorded::Recorded::default(),
@@ -919,6 +923,37 @@ mod tests {
             .unwrap();
             assert_eq!(Settings::load(&path).unwrap().pane_padding, expected);
         }
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn prompt_cancel_cooldown_defaults_on_and_round_trips_off() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(old.prompt_cancel_cooldown);
+        let path = std::env::temp_dir().join(format!(
+            "rex-prompt-cooldown-settings-{}.json",
+            std::process::id()
+        ));
+        Settings {
+            prompt_cancel_cooldown: false,
+            ..Settings::default()
+        }
+        .save(&path)
+        .unwrap();
+        assert!(!Settings::load(&path).unwrap().prompt_cancel_cooldown);
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["prompt_cancel_cooldown"], false);
+        Settings {
+            prompt_cancel_cooldown: true,
+            ..Settings::default()
+        }
+        .save(&path)
+        .unwrap();
+        assert!(Settings::load(&path).unwrap().prompt_cancel_cooldown);
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(saved.get("prompt_cancel_cooldown").is_none());
         std::fs::remove_file(path).unwrap();
     }
 
