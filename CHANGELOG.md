@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A symbolic link to `workspace.json` survives saves:** Settings writes a temporary file and renames it over the settings path, which replaced a symlink with a regular file; a fresh start's first save was enough. Saves now replace the link's target and keep the link; a broken link still becomes a regular file.
+
 ## 0.16.4 - 2026-12-04
 
 Wayland Restart to finish crash fix (#256), Rune upgraded to `3b6bef2b` (dropping `vendor/winit` and local XKB patches, Rust 1.99.1), DEC 1007 alternate-screen wheel scrolling (#263), optional post-cancel prompt cool-down toggle (#265), plus installer/CI download retry, Xvfb isolation, and Settings search/probe fixes (#257, #258, #259).

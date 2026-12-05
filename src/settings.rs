@@ -706,6 +706,12 @@ fn merge_object(
     }
 }
 
+/// The file a save replaces: the path it resolves to, so an existing symbolic link survives,
+/// or the path as given when it cannot be resolved, which turns a broken link into a file.
+fn write_target(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// Writes `path` atomically while holding an exclusive lock on a sibling `.lock` file, so two
 /// processes never interleave a read-merge-write or share a temporary file. Where the
 /// filesystem has no locks it writes unlocked: the rename still never leaves a torn file, but
@@ -721,13 +727,21 @@ fn write_locked(path: &Path, contents: impl FnOnce() -> Result<Vec<u8>>) -> Resu
         .to_string_lossy()
         .into_owned();
     // The lock file stays: removing it would let a newcomer lock a fresh file while an
-    // older writer still holds the unlinked one.
+    // older writer still holds the unlinked one. It stays beside the path as given, not
+    // beside a link's target.
     let lock = OpenOptions::new()
         .create(true)
         .read(true)
         .write(true)
         .truncate(false)
         .open(path.with_file_name(format!("{name}.lock")))?;
+    // A rename replaces the directory entry, so write a link's target and keep the link.
+    let path = write_target(path);
+    let name = path
+        .file_name()
+        .context("settings path has no file name")?
+        .to_string_lossy()
+        .into_owned();
     if let Err(error) = lock.lock()
         && error.kind() != std::io::ErrorKind::Unsupported
     {
@@ -1315,6 +1329,51 @@ mod tests {
 
     fn on_disk(path: &Path) -> Value {
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    }
+
+    #[cfg(unix)]
+    fn is_link(path: &Path) -> bool {
+        std::fs::symlink_metadata(path)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_through_a_symbolic_link_keeps_the_link_and_updates_its_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("dotfiles-workspace.json");
+        let link = dir.path().join("workspace.json");
+        std::fs::write(&target, r#"{"from_the_future":{"x":1}}"#).unwrap();
+        std::os::unix::fs::symlink("dotfiles-workspace.json", &link).unwrap();
+
+        let mut settings = Settings::load(&link).unwrap();
+        settings.font_size = 17.;
+        settings.save_merged(&link).unwrap();
+        assert!(is_link(&link), "a merged save replaced the symbolic link");
+        let saved = on_disk(&target);
+        assert_eq!(saved["font_size"], 17.);
+        assert_eq!(saved["from_the_future"], json!({"x": 1}));
+
+        settings.font_size = 18.;
+        settings.save(&link).unwrap();
+        assert!(is_link(&link), "a full save replaced the symbolic link");
+        assert_eq!(Settings::load(&link).unwrap().font_size, 18.);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_broken_symbolic_link_becomes_a_regular_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.json");
+        let link = dir.path().join("workspace.json");
+        std::os::unix::fs::symlink(&missing, &link).unwrap();
+
+        Settings::default().save(&link).unwrap();
+        assert!(!is_link(&link));
+        assert!(link.is_file());
+        assert!(!missing.exists(), "a broken link's target is not created");
     }
 
     #[test]
