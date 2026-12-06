@@ -320,7 +320,7 @@ impl Default for Settings {
             pane_density: PaneDensity::default(),
             pane_header: PaneHeader::default(),
             pane_padding: 8.,
-            font_size: 15.,
+            font_size: crate::platform::DEFAULT_FONT_SIZE,
             terminal: Default::default(),
             font_family: "JetBrainsMono Nerd Font".into(),
             font_fallbacks: Vec::new(),

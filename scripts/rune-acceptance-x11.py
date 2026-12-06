@@ -45,8 +45,8 @@ SHELL = {"block": {"flavor": "com.superlogical.terminal.shell"}}
 # the left and PANE_PADDING below the toolbar.
 PANE_PADDING = 8
 TOOLBAR_HEIGHT = 52
-# JetBrainsMono at font_size 15: 9 px per column and 20 px per row at scale 1.
-FONT_SIZE = 15
+# At scale 1, JetBrainsMono at 11.25 pt renders at 15 px and gives 9 x 21 px cells.
+FONT_SIZE = 11.25
 CELL = (9, 21)
 
 
