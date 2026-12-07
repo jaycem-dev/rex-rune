@@ -93,6 +93,11 @@ impl Tx {
     /// script's `"key"` without a `"code"`) and outside key handlers.
     pub fn key_base(&self) -> Option<char> { self.key_base }
 
+    /// In a key press handler, the single printable character from the current layout and
+    /// modifiers, before Control turns it into a control byte. For example, Ctrl+Shift+1 on
+    /// US English gives `'!'`. None for releases and events without a printable character.
+    pub fn key_layout_char(&self) -> Option<char> { self.key_layout_char }
+
     /// The modifier keys held as this handler runs, so a click can tell Shift-click (extend a
     /// list's selection) and Cmd-click (toggle a row) from a plain one. A key handler reads
     /// the key's own [`KeyEvent::mods`](crate::KeyEvent) instead; a drag handler that needs the

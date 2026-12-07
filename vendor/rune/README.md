@@ -76,6 +76,11 @@ the set, even with one test thread, so keep the bus out.
 
 ## Local patches
 
+- **Layout character in key handlers:** `Tx::key_layout_char()` carries the
+  printable character from `PhysicalInput::Key::text` into logical press and
+  repeat handlers so terminal forwarding can preserve shifted Ctrl chords.
+  Reapply the field in `src/el/tx.rs`, the getter in `src/el/tx/keys.rs`, and
+  the assignment in `src/runtime/input/physical.rs`.
 - **System appearance in `Tx`:** native host events already update `Cx::system_dark`
   and wake the frame. `Tx::system_dark` gives the same snapshot to `AppSpec::poll`
   so Rex Rune can change its workspace palette and terminal declaration before

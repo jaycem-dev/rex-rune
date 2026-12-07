@@ -106,8 +106,7 @@ pub fn mods(m: Mods) -> String {
     .join("+")
 }
 
-/// Text a key types into the terminal: what the server expects (Enter `\n`, Tab `\t`, no text
-/// with Ctrl/Alt/Super).
+/// Text from the logical key event, before adding the layout character for Linux Ctrl chords.
 fn text(ev: &KeyEvent) -> String {
     let m = ev.mods;
     let plain = !(m.ctrl || m.cmd || m.logo);
@@ -154,6 +153,16 @@ pub fn payload(
     base: Option<char>,
     action: Action,
 ) -> Option<Value> {
+    payload_with_layout(ev, physical, base, None, action)
+}
+
+pub fn payload_with_layout(
+    ev: &KeyEvent,
+    physical: Option<PhysicalKeyCode>,
+    base: Option<char>,
+    layout_char: Option<char>,
+    action: Action,
+) -> Option<Value> {
     let name = match (physical, &ev.key) {
         // Keep distinct keypad keys when the layout hasn't remapped their function.
         (Some(PhysicalKeyCode::NumpadEnter), Key::Enter) => "numpad_enter".into(),
@@ -168,8 +177,28 @@ pub fn payload(
     };
     let typed = text(ev);
     let consumed = shift_consumed(ev, &typed, base);
+    let mods = mods(ev.mods);
+    // Without layout text, legacy Ctrl encoding can fall back to the physical key.
     let text = if action == "release" {
         String::new()
+    } else if cfg!(target_os = "linux")
+        && ev.mods.ctrl
+        && !ev.mods.logo
+        && matches!(ev.key, Key::Command(_) | Key::Text(_))
+        && let Some(character) = layout_char
+    {
+        character.to_string()
+    } else if cfg!(target_os = "linux")
+        && typed.is_empty()
+        && matches!(mods.as_str(), "ctrl" | "ctrl+alt")
+        && physical.is_some()
+        && matches!(ev.key, Key::Command(_))
+        && let Some(letter) = base.filter(char::is_ascii_lowercase)
+        && !name
+            .strip_prefix("key_")
+            .is_some_and(|key| key.starts_with(letter))
+    {
+        letter.to_string()
     } else {
         typed
     };
@@ -185,7 +214,7 @@ pub fn payload(
         .map_or(0, |c| c as u32);
     Some(json!({
         "key": name,
-        "mods": mods(ev.mods),
+        "mods": mods,
         "consumed_mods": if consumed { "shift" } else { "" },
         "text": text,
         "unshifted_codepoint": unshifted,

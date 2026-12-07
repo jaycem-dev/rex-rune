@@ -645,7 +645,7 @@ fn forward(s: &mut Workspace, ev: &KeyEvent, tx: &mut Tx, prefix: Vec<String>) -
         && code.is_some()
         && s.composed_option.take() == code
         && keys::is_option_text(ev);
-    let payload = keys::payload(ev, code, base, action);
+    let payload = keys::payload_with_layout(ev, code, base, tx.key_layout_char(), action);
     if payload.is_some() {
         s.clear_focus_history_walk();
     }

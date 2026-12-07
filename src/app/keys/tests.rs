@@ -249,7 +249,13 @@ fn modified_keys_keep_their_modifiers_in_the_payload() {
             ev(Key::Command('c'), CTRL),
             Some(C::KeyI),
             Some('c'),
-            ("key_i", "ctrl", "", "", 99),
+            (
+                "key_i",
+                "ctrl",
+                "",
+                if cfg!(target_os = "linux") { "c" } else { "" },
+                99,
+            ),
         ),
         (
             "Tab",
@@ -525,7 +531,9 @@ fn encode(p: &Value, kitty: bool) -> Vec<u8> {
         "backspace" => g::Key::Backspace,
         "delete" => g::Key::Delete,
         "key_a" => g::Key::A,
+        "key_x" => g::Key::X,
         "digit_1" => g::Key::Digit1,
+        "minus" => g::Key::Minus,
         other => panic!("no Ghostty key for {other}"),
     };
     let mods = |field: &str| {
@@ -569,6 +577,51 @@ fn encode(p: &Value, kitty: bool) -> Vec<u8> {
     let mut out = Vec::new();
     encoder.encode_to_vec(&event, &mut out).unwrap();
     out
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn colemak_dh_ctrl_chords_encode_the_layout_letter() {
+    for (mods, legacy, kitty) in [
+        (CTRL, &b"\x03"[..], b"\x1b[99;5u"),
+        (with(CTRL, ALT), &b"\x1b\x03"[..], b"\x1b[99;7u"),
+    ] {
+        let event = ev(Key::Command('c'), mods);
+        let press = payload(&event, Some(C::KeyX), Some('c'), Action::Press).unwrap();
+        assert_eq!(press["key"], "key_x");
+        assert_eq!(encode(&press, false), legacy);
+        assert_eq!(encode(&press, true), kitty);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn shifted_ctrl_uses_the_active_layout_character() {
+    for (code, base, character, mods, expected) in [
+        (C::KeyX, 'c', 'C', with(CTRL, SHIFT), &b"\x1b[99;6u"[..]),
+        (
+            C::KeyX,
+            'c',
+            'C',
+            with(with(CTRL, SHIFT), ALT),
+            &b"\x1b[99;8u"[..],
+        ),
+        (C::Minus, '-', '_', with(CTRL, SHIFT), &b"\x1f"[..]),
+        (C::Digit1, '1', '!', with(CTRL, SHIFT), &b"\x1b[33;5u"[..]),
+    ] {
+        let event = ev(Key::Command(character.to_ascii_lowercase()), mods);
+        let press = payload_with_layout(
+            &event,
+            Some(code),
+            Some(base),
+            Some(character),
+            Action::Press,
+        )
+        .unwrap();
+        assert_eq!(press["text"], character.to_string());
+        assert_eq!(press["consumed_mods"], "");
+        assert_eq!(encode(&press, false), expected);
+    }
 }
 
 #[test]

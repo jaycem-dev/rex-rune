@@ -230,6 +230,48 @@ fn forward_wins_over_local_and_sequence_echoes_original_prefix_with_release() {
     assert_eq!(sent_keys(&sent)[0]["action"], "release");
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn terminal_forwards_shifted_ctrl_layout_text() {
+    let (mut ws, _) = tabbed_workspace("single");
+    let (sender, sent) = flume::unbounded();
+    live_terminal(&mut ws, "block:a", &sender);
+    let mut rt = runtime(ws);
+    assert!(
+        focused(&rt).is_none(),
+        "the window handler must receive the key"
+    );
+    let mut event = ctrl(Key::Command('c'));
+    event.mods.shift = true;
+    for (pressed, repeat) in [(true, false), (true, true), (false, false)] {
+        rt.physical_key_input(
+            PhysicalInput::Key {
+                key: Code::KeyX,
+                mods: event.mods,
+                pressed,
+                repeat,
+                text: pressed.then(|| "C".to_owned()),
+                consumed_mods: Mods::default(),
+            },
+            event.clone(),
+            Some('c'),
+        );
+        rt.frame(1. / 60.);
+    }
+    let keys = sent_keys(&sent);
+    assert_eq!(keys.len(), 3);
+    for (key, (action, text)) in keys
+        .iter()
+        .zip([("press", "C"), ("repeat", "C"), ("release", "")])
+    {
+        assert_eq!(key["key"], "key_x");
+        assert_eq!(key["mods"], "shift+ctrl");
+        assert_eq!(key["unshifted_codepoint"], 'c' as u32);
+        assert_eq!(key["action"], action);
+        assert_eq!(key["text"], text);
+    }
+}
+
 #[test]
 fn result_actions_are_classified_and_absent_args_are_omitted() {
     use rexrs::api::client::{Binding, InspectResponseAction};

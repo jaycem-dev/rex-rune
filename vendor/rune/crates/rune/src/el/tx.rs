@@ -69,6 +69,7 @@ pub struct Tx {
     pub(crate) input_waiting: bool,
     pub(crate) physical_key: Option<crate::PhysicalKeyCode>,
     pub(crate) key_base: Option<char>,
+    pub(crate) key_layout_char: Option<char>,
     pub(crate) focused: Option<Box<str>>,
     /// `Tx::text_focused`.
     pub(crate) text_focused: bool,

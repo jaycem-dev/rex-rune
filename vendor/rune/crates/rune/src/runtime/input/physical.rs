@@ -287,9 +287,17 @@ impl RuntimeCore {
                     (ran, ran)
                 }
                 Some(Fallback { key, base, unhandled }) => {
+                    let key_layout_char = match &event {
+                        PhysicalInput::Key { pressed: true, text: Some(text), .. } => {
+                            let mut chars = text.chars();
+                            chars.next().filter(|c| !c.is_control() && chars.next().is_none())
+                        }
+                        _ => None,
+                    };
                     let mut one = Tx {
                         physical_key: code,
                         key_base: base,
+                        key_layout_char,
                         key_fallback: pending_fallback,
                         ..self.transaction(app)
                     };
