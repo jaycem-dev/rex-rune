@@ -689,6 +689,52 @@ fn single_pick_multiple_pick_with_filter_and_allow_other_work_exact_ids_and_orde
 }
 
 #[test]
+fn session_select_can_follow_picker_dismissal_in_the_same_update() {
+    let (mut ws, rxs) = connected_ws(1);
+    ws.settings.hosts[0].remote_control = true;
+    ws.hosts[0].connection.model.lock().unwrap().selected = None;
+    push_prompt_event(
+        &mut ws,
+        0,
+        PromptEventKind::Requested(pick_prompt(
+            "picker",
+            "Pick project",
+            false,
+            false,
+            vec![pick_item("project", "Project", None, None, None, false)],
+        )),
+    );
+    let mut rt = runtime(ws);
+    click(&mut rt, "prompt-filter");
+
+    {
+        let mut model = rt.state.hosts[0].connection.model.lock().unwrap();
+        let epoch = model.connection_epoch;
+        model.prompt_events.push_back(PromptEvent {
+            epoch,
+            kind: PromptEventKind::ReplyOutcome {
+                call_id: "picker".into(),
+                outcome: ReplyOutcome::Accepted,
+            },
+        });
+        let mut request =
+            super::remote_tests::pending("session.select", serde_json::json!({"session_id": "s"}));
+        request.epoch = epoch;
+        model.performs.push(request);
+    }
+
+    rt.update(|s, tx| {
+        assert!(tx.focus_within("prompt-filter"));
+        s.sync(0, tx);
+    });
+    assert!(
+        rxs[0].try_iter().any(
+            |command| matches!(command, HostCommand::Navigate { session, .. } if session == "s")
+        )
+    );
+}
+
+#[test]
 fn zero_pty_leaks_and_remote_performs_refused_while_prompt_is_open() {
     let (mut ws, _host_rx) = tabbed_workspace("single");
     let host_rx = capture_host(&mut ws, 0);

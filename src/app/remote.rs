@@ -358,11 +358,14 @@ impl Workspace {
             Ok(Remote::View { navigation }) => navigation,
             Ok(Remote::Never(_)) => unreachable!("remote_gate refused this action"),
         };
-        // Rune supplies Tx focus for input handlers, but not AppHandle::update.
-        // Remote requests arrive through the latter, so inspect mounted search editors too.
-        let field_focused = tx
-            .focused()
-            .is_some_and(|key| key != super::input::TERMINAL_FOCUS)
+        // Prompt dismissal requests a blur that takes effect after this update.
+        let dismissed_picker_focus = pending.request.action == actions::SELECT_SESSION
+            && self.panel.is_none()
+            && tx.focus_within("prompt-filter");
+        let field_focused = (!dismissed_picker_focus
+            && tx
+                .focused()
+                .is_some_and(|key| key != super::input::TERMINAL_FOCUS))
             || self.model().window().is_some_and(|window| {
                 rex_rune::layout::placements(window, None)
                     .0
