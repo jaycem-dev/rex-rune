@@ -25,10 +25,15 @@ impl Workspace {
             self.inform("Nothing was typed: the terminal is not live.");
             return false;
         }
-        self.terminals
+        let accepted = self
+            .terminals
             .get_mut(&key)
             .unwrap()
-            .try_send(Command::Paste(text))
+            .try_send(Command::Paste(text));
+        if accepted {
+            self.last_terminal_input = Some(std::time::Instant::now());
+        }
+        accepted
     }
 
     /// Upload `files` to `block` of the active session. The block is fixed now; later focus
@@ -103,8 +108,11 @@ impl Workspace {
                 let files = content.files().iter().cloned().map(File::path).collect();
                 s.upload(&asked.1, files);
             } else if !content.text().is_empty() {
-                if let Some(term) = s.terminals.get_mut(&asked) {
-                    term.send(Command::Paste(content.text().to_owned()));
+                if let Some(term) = s.terminals.get_mut(&asked)
+                    && term.status().live
+                    && term.try_send(Command::Paste(content.text().to_owned()))
+                {
+                    s.last_terminal_input = Some(std::time::Instant::now());
                 }
             } else if let Some(image) = content.image() {
                 s.upload(&asked.1, vec![File::bytes("clipboard.png", image.png())]);

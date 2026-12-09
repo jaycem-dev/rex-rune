@@ -495,6 +495,7 @@ fn go_to_directory_lists_folders_and_types_cd_without_enter() {
     assert!(rt.state.panel.is_none());
     let sent: Vec<_> = rx.try_iter().collect();
     assert_eq!(sent.len(), 1, "one paste: no Enter, no other key, no claim");
+    assert!(rt.state.last_terminal_input.is_some());
     match &sent[0] {
         HostCommand::Terminal {
             block,

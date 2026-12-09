@@ -994,9 +994,14 @@ pub fn run(s: &mut Workspace, name: &str, args: &Value, tx: &mut Tx) -> bool {
         Handler::SendKey => {
             if let Some(payloads) = args["key"].as_str().and_then(super::keys::synthesize)
                 && let Some(term) = s.active_terminal_mut()
+                && term.status().live
             {
+                let mut sent = false;
                 for payload in payloads {
-                    term.send(Command::SendKey(payload));
+                    sent |= term.try_send(Command::SendKey(payload));
+                }
+                if sent {
+                    s.last_terminal_input = Some(std::time::Instant::now());
                 }
             }
         }

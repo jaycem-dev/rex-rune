@@ -747,6 +747,8 @@ fn session_select_can_follow_picker_dismissal_in_the_same_update() {
     rt.update(|s, tx| {
         assert!(tx.focus_within("prompt-modal"));
         assert!(tx.focus_within("prompt-filter"));
+        // Simulate the shortcut that just opened the picker.
+        s.last_keypress = Some(Instant::now());
         s.sync(0, tx);
     });
     assert!(

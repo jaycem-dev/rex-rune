@@ -689,7 +689,7 @@ fn forward(s: &mut Workspace, ev: &KeyEvent, tx: &mut Tx, prefix: Vec<String>) -
         if composes {
             keys::option_composed(&mut payload);
         }
-        term.send(if prefix.is_empty() {
+        let accepted = term.try_send(if prefix.is_empty() {
             Command::Key(payload)
         } else {
             Command::KeyWithPrefix {
@@ -698,6 +698,9 @@ fn forward(s: &mut Workspace, ev: &KeyEvent, tx: &mut Tx, prefix: Vec<String>) -
             }
         });
         s.last_keypress = Some(std::time::Instant::now());
+        if accepted {
+            s.last_terminal_input = s.last_keypress;
+        }
         if !repeat {
             let held = Forwarded {
                 composed: composes,
@@ -811,9 +814,12 @@ pub fn on_ime(s: &mut Workspace, ime: &Ime, _: &mut Tx) -> bool {
         Ime::Commit(text) => {
             term.preedit.clear();
             if term.status().live && !text.is_empty() {
-                term.send(Command::Paste(text.clone()));
+                let accepted = term.try_send(Command::Paste(text.clone()));
                 s.clear_focus_history_walk();
                 s.last_keypress = Some(std::time::Instant::now());
+                if accepted {
+                    s.last_terminal_input = s.last_keypress;
+                }
             }
         }
         Ime::Disabled => term.preedit.clear(),

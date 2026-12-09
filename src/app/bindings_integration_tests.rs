@@ -1074,16 +1074,14 @@ fn send_key_uses_explicit_command_and_new_close_actions_ask() {
     let (mut ws, _) = tabbed_workspace("single");
     let (sender, sent) = flume::unbounded();
     live_terminal(&mut ws, "block:a", &sender);
+    overrides(
+        &mut ws,
+        json!([{"keys":"ctrl+j","action":"pane.send_key","args":{"key":"ctrl+b"}}]),
+    );
     let mut rt = runtime(ws);
-    rt.update(|s, tx| {
-        assert!(actions::run(
-            s,
-            "pane.send_key",
-            &json!({"key":"ctrl+b"}),
-            tx
-        ));
-    });
+    rt.key(ctrl(Key::Command('j')));
     rt.frame(0.);
+    assert!(rt.state.last_terminal_input.is_some());
     let keys: Vec<_> = sent
         .try_iter()
         .filter_map(|c| match c {
@@ -1097,6 +1095,21 @@ fn send_key_uses_explicit_command_and_new_close_actions_ask() {
     assert_eq!(keys.len(), 2);
     assert_eq!(keys[0]["action"], "press");
     assert_eq!(keys[1]["action"], "release");
+    rt.update(|s, _| {
+        s.last_terminal_input = None;
+        let term = s.active_terminal_mut().unwrap();
+        term.connection.model.lock().unwrap().control_connected = false;
+    });
+    rt.key(ctrl(Key::Command('j')));
+    rt.frame(0.);
+    assert!(rt.state.last_terminal_input.is_none());
+    assert!(!sent.try_iter().any(|command| matches!(
+        command,
+        HostCommand::Terminal {
+            command: Command::SendKey(_),
+            ..
+        }
+    )));
     rt.update(|s, tx| {
         assert!(actions::run(s, "client.tab.close", &Value::Null, tx));
     });

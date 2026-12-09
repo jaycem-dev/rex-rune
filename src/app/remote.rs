@@ -286,7 +286,11 @@ impl Workspace {
             .is_some_and(|id| model.focused() != Some(id))
         {
             Some("The requested pane is not focused")
-        } else if navigation && self.last_keypress.is_some_and(|at| at.elapsed() < TYPING) {
+        } else if navigation
+            && self
+                .last_terminal_input
+                .is_some_and(|at| at.elapsed() < TYPING)
+        {
             Some("The person is typing; try again after a pause")
         } else if self.navigation.pending.is_some() || self.remote_navigation.is_some() {
             Some("Another navigation is still in progress")

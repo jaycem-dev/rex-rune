@@ -3887,6 +3887,7 @@ fn a_clipboard_paste_reaches_only_the_pane_that_asked_while_it_stays_focused() {
                 .collect::<Vec<_>>(),
             "focus moved: {move_focus}"
         );
+        assert_eq!(rt.state.last_terminal_input.is_some(), expected.is_some());
         std::fs::remove_file(&rt.state.settings_path).ok();
     }
 }
